@@ -12,7 +12,7 @@ Native open-source Linux driver for the **ELAD FDM-S3** wideband SDR receiver (1
   * **Si5338** clock synthesizer programming and dynamic FPGA bitstream loading based on the selected sample rate.
 * **Continuous Frequency Coverage from 9 kHz to 4.25 GHz:**
   * **Direct Sampling HF / Low-VHF (9 kHz – 108 MHz):** Control over `HF-1`, `HF-2`, and `VHF/UHF` antenna ports, step attenuators (`0 / -6 / -12 / -18 dB`), VHF LNA preamplifier, independent `HF-2` and `VHF/DCM` DC Bias-Tees, internal HF/FM filter bypass, and automatic or manual selection of the **8 HF preselector slots** (with configurable bypass jumper slot).
-  * **DCM Downconverter Module (108 MHz – 4.25 GHz):** Native USB HID control (`1721:0630`), factory EEPROM calibration table readout (48 sub-bands and 36 filter interpolation points), two-stage power & RF routing (`DCM Power`, `Enable DCM`), 6-step RF gain/attenuation (`Preamp 2`, `Preamp 1`, `Bypass`, `ATT 5dB`, `ATT 10dB`, `ATT 15dB`), optional FDM-SW2 IQ level compensation (`DCM Gain Calibration`), and automatic spectrum inversion correction.
+  * **DCM Downconverter Module (108 MHz – 4.25 GHz):** Native USB HID control (`1721:0630`), factory EEPROM calibration table readout (48 sub-bands and 36 filter interpolation points), manual two-stage power & RF routing (`DCM Power`, `Enable DCM`) or optional automatic switching (`DCM Auto-Switch (>108 MHz)` / `dcn_auto`), 6-step RF gain/attenuation (`Preamp 2`, `Preamp 1`, `Bypass`, `ATT 5dB`, `ATT 10dB`, `ATT 15dB`), optional FDM-SW2 IQ level compensation (`DCM Gain Calibration`), and automatic spectrum inversion correction.
 * **Clock Reference & Built-in GNSS Diagnostics (UBX / NMEA / `gpsd`):**
   * Automatic hardware switching on the **Si5338** synthesizer between **10 MHz External Reference (`10 MHz REF IN`)**, internal **GPSDO**, and internal **TCXO**.
   * Automatic detection and real-time status readout of the built-in **u-blox GNSS receiver (`1546:01a9`)** (`gps_port`, `gps_fix`, `gps_satellites`) via hybrid direct **UBX (`UBX-NAV-PVT`) / NMEA (`$GNGGA`/`$GPGGA`)** polling on `/dev/ttyACM0` with seamless TCP fallback to **`gpsd` (`127.0.0.1:2947`)** when `gpsd` or `xgps` is active.
@@ -32,6 +32,7 @@ Elad-FdmS3/
 ├── CMakeLists.txt                  # Build, install, and uninstall configuration
 ├── LICENSE                         # MIT License
 ├── README.md                       # Project documentation
+├── config/                         # User configuration directory (preselector filters)
 ├── scripts/
 │   └── extract_elads3_firmware.py  # Standalone Python firmware extractor
 ├── firmware/                       # Target directory for extracted FX3 & FPGA files (not included)
@@ -127,7 +128,7 @@ SoapySDRUtil --info
 Expected output:
 
 ```text
-Module found: /usr/local/lib/SoapySDR/modules0.8/libelads3Support.so (0.1.0)
+Module found: /usr/local/lib/SoapySDR/modules0.8/libelads3Support.so (0.2.0)
 Available factories... ..., elads3, ...
 ```
 
@@ -155,11 +156,10 @@ Expected output:
 2. In the **Source** panel, select **SoapySDR** and choose the **ELAD FDM-S3** (or **ELAD FDM-S3 + DCM**) device.
 3. Select your desired sample rate (up to **24.576 MHz**).
 4. **To receive frequencies above 108 MHz (DAB+, Airband, 4G/5G, Wi-Fi, L/S-band Satellites, up to 4.25 GHz):**
-   * Enable **DCM Power** (powers on the module and loads factory EEPROM calibration tables).
-   * Enable **Enable DCM** (routes RF through the SHF downconverter).
+   * **Automatic Mode (Recommended for scanning):** Enable **DCM Auto-Switch (>108 MHz)** (or pass `dcn_auto=1` in SoapySDR device arguments). Tuning above 108 MHz automatically powers on the DCM, loads EEPROM calibration tables, and routes RF through the downconverter; tuning at or below 108 MHz automatically switches back to direct HF/FM sampling while keeping the DCM warm.
+   * **Manual Mode:** Enable **DCM Power** (powers on the module and loads factory EEPROM calibration tables), then enable **Enable DCM** (routes RF through the SHF downconverter). Disable **Enable DCM** when returning below 108 MHz.
    * Adjust **DCM RF Gain** (`Preamp 2`, `Preamp 1`, `Bypass`, or `ATT 5/10/15dB`) depending on signal strength.
    * Optionally enable **DCM Gain Calibration (SW2 Level)** to align IQ/S-meter levels with ELAD FDM-SW2.
-   * *(When tuning back below 108 MHz, disable **Enable DCM** to return to direct HF/FM sampling.)*
 
 ---
 
