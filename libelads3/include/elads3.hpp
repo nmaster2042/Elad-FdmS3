@@ -161,6 +161,12 @@ namespace elads3 {
         bool setPreselectorSlotSpec(int slot, const std::string& specMhz);
         std::string getPreselectorSlotSpec(int slot) const;
 
+        // Preselector configuration persistence (user ~/.config/elads3/preselectors.conf -> /etc/elads3/preselectors.conf)
+        static std::string getUserPreselectorConfigPath();
+        static std::string getSystemPreselectorConfigPath();
+        bool loadPreselectorConfig(const std::string& explicitPath = "");
+        bool savePreselectorConfig(const std::string& explicitPath = "") const;
+
         bool startStream(IQCallback callback);
         bool startStreamFloat(FloatIQCallback callback);
         void stopStream();
@@ -258,6 +264,7 @@ namespace elads3 {
 
         bool _internalFilterBypass = false;
 
+        bool _preselectorAutoSave = false;
         int _preselectorSlot = 0;       // 0 = Auto, 1..8 = Manual slot
         int _preselectorBypassSlot = 8; // 0 = None, 1..8 = Jumper slot (factory default = 8)
         int _activeSlot = 8;

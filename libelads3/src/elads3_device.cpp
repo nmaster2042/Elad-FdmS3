@@ -83,14 +83,14 @@ namespace elads3 {
                     buf[i + 2] == 0x01 && buf[i + 3] == 0x07 &&
                     buf[i + 4] == 0x5C && buf[i + 5] == 0x00) {
                     const uint8_t* p = &buf[i + 6];
-                uint8_t ckA = 0, ckB = 0;
-                for (size_t k = 2; k < 98; ++k) {
-                    ckA = static_cast<uint8_t>(ckA + buf[i + k]);
-                    ckB = static_cast<uint8_t>(ckB + ckA);
-                }
-                if (ckA != buf[i + 98] || ckB != buf[i + 99]) continue;
+                    uint8_t ckA = 0, ckB = 0;
+                    for (size_t k = 2; k < 98; ++k) {
+                        ckA = static_cast<uint8_t>(ckA + buf[i + k]);
+                        ckB = static_cast<uint8_t>(ckB + ckA);
+                    }
+                    if (ckA != buf[i + 98] || ckB != buf[i + 99]) continue;
 
-                uint8_t fixType = p[20];
+                    uint8_t fixType = p[20];
                     uint8_t flags = p[21];
                     uint8_t numSV = p[23];
                     bool gnssFixOk = (flags & 0x01) != 0;
@@ -105,7 +105,7 @@ namespace elads3 {
                     }
                     status.satellites = static_cast<int>(numSV);
                     return true;
-                    }
+                }
             }
             return false;
         }
@@ -228,6 +228,8 @@ namespace elads3 {
         }
         _preselectorBypassSlot = 8;
         _preselectorSlots[7] = {true, 0.0, 54000000.0};
+        loadPreselectorConfig();
+        _preselectorAutoSave = true;
     }
 
     Device::~Device() {
@@ -361,11 +363,9 @@ namespace elads3 {
                     tcsetattr(fd, TCSANOW, &tio);
                 }
 
-                // 1. Poll UBX-NAV-PVT immediately (works even when gpsd disabled NMEA output)
                 const uint8_t ubxPollNavPvt[] = {
                     0xB5, 0x62, 0x01, 0x07, 0x00, 0x00, 0x08, 0x19
                 };
-                // 2. Also restore UBX+NMEA protocols and NMEA GGA 1Hz on USB port (port 3)
                 const uint8_t ubxCfgPrtUsb[] = {
                     0xB5, 0x62, 0x06, 0x00, 0x14, 0x00,
                     0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
@@ -524,10 +524,10 @@ namespace elads3 {
         GpsStatus gps = queryGpsStatus();
         if (gps.detected) {
             std::cout << "[elads3] Internal u-blox GNSS (1546:01a9): "
-            << (gps.port.empty() ? "no tty" : gps.port)
-            << " | Fix=" << (gps.fixValid ? "LOCKED" : "NO FIX")
-            << " (quality=" << gps.fixQuality << ", sats=" << gps.satellites << ")"
-            << std::endl;
+                      << (gps.port.empty() ? "no tty" : gps.port)
+                      << " | Fix=" << (gps.fixValid ? "LOCKED" : "NO FIX")
+                      << " (quality=" << gps.fixQuality << ", sats=" << gps.satellites << ")"
+                      << std::endl;
         } else {
             std::cout << "[elads3] Internal u-blox GNSS: not detected." << std::endl;
         }
@@ -592,8 +592,8 @@ namespace elads3 {
             value,
             index,
             const_cast<uint8_t*>(data),
-                                         length,
-                                         1000
+            length,
+            1000
         );
         return rc == length;
     }
@@ -749,7 +749,7 @@ namespace elads3 {
             int ret = libusb_bulk_transfer(_handle, internal::EP_FPGA_OUT, bitstream.data() + offset, len, &transferred, 2000);
             if (ret < 0 || transferred != len) {
                 std::cerr << "[elads3] FPGA Bulk OUT failed at offset " << offset << ": "
-                << libusb_error_name(ret) << std::endl;
+                          << libusb_error_name(ret) << std::endl;
                 return false;
             }
             offset += static_cast<size_t>(len);

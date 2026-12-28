@@ -10,7 +10,6 @@ Makefile
 
 # Personal notes & local user configuration
 TODO.txt
-config/*.conf
 !config/.gitkeep
 !config/*.example
 

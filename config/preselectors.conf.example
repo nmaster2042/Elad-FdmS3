@@ -1,0 +1,29 @@
+# Example ELAD FDM-S3 HF Preselector Configuration
+# Copy to ~/.config/elads3/preselectors.conf (user) or /etc/elads3/preselectors.conf (system-wide)
+# Frequencies are specified in Hz.
+
+# Preselector routing mode: 0 = Auto band selection, 1..8 = Force specific slot
+preselector_mode = 0
+
+# Slot 1: Low-pass filter for VLF / NDB / NAVTEX (FLP-500K)
+slot1_min = 9000
+slot1_max = 500000
+
+# Slots 2 to 7: DL2EBV general coverage bandpass set (omitting 18.5-30 MHz)
+slot2_min = 500000
+slot2_max = 1700000
+slot3_min = 1700000
+slot3_max = 2800000
+slot4_min = 2800000
+slot4_max = 4550000
+slot5_min = 4550000
+slot5_max = 7500000
+slot6_min = 7500000
+slot6_max = 11400000
+slot7_min = 11400000
+slot7_max = 18500000
+
+# Slot 8: Factory Bypass board (covers 18.5 - 54 MHz by default)
+bypass_slot = 8
+slot8_min = 0
+slot8_max = 54000000

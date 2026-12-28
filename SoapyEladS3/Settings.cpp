@@ -288,7 +288,7 @@ SoapySDR::ArgInfoList SoapyEladS3::getSettingInfo() const {
     SoapySDR::ArgInfo slotArg;
     slotArg.key = "preselector_slot";
     slotArg.name = "Preselector Mode";
-    slotArg.description = "0 = Auto band selection based on slot ranges, 1..8 = Force specific slot";
+    slotArg.description = "0 = Auto band selection (from preselectors.conf), 1..8 = Force specific slot";
     slotArg.type = SoapySDR::ArgInfo::STRING;
     slotArg.value = "0";
     slotArg.options = {"0", "1", "2", "3", "4", "5", "6", "7", "8"};
@@ -304,44 +304,6 @@ SoapySDR::ArgInfoList SoapyEladS3::getSettingInfo() const {
         "Slot 8"
     };
     settings.push_back(slotArg);
-
-    SoapySDR::ArgInfo bypassSlotArg;
-    bypassSlotArg.key = "preselector_bypass_slot";
-    bypassSlotArg.name = "Preselector Bypass Slot";
-    bypassSlotArg.description = "Slot containing the bypass jumper (None if all 8 slots contain filters)";
-    bypassSlotArg.type = SoapySDR::ArgInfo::STRING;
-    bypassSlotArg.value = "8";
-    bypassSlotArg.options = {"8", "7", "6", "5", "4", "3", "2", "1", "0"};
-    bypassSlotArg.optionNames = {
-        "Slot 8 (Default)",
-        "Slot 7",
-        "Slot 6",
-        "Slot 5",
-        "Slot 4",
-        "Slot 3",
-        "Slot 2",
-        "Slot 1",
-        "None (8 Filters)"
-    };
-    settings.push_back(bypassSlotArg);
-
-    for (int slot = 1; slot <= 8; ++slot) {
-        SoapySDR::ArgInfo minArg;
-        minArg.key = "preselector_slot_" + std::to_string(slot) + "_min";
-        minArg.name = "Slot " + std::to_string(slot) + " Min (kHz)";
-        minArg.description = "Start frequency in kHz (0 = disabled)";
-        minArg.type = SoapySDR::ArgInfo::INT;
-        minArg.value = "0";
-        settings.push_back(minArg);
-
-        SoapySDR::ArgInfo maxArg;
-        maxArg.key = "preselector_slot_" + std::to_string(slot) + "_max";
-        maxArg.name = "Slot " + std::to_string(slot) + " Max (kHz)";
-        maxArg.description = "Stop frequency in kHz (0 = disabled)";
-        maxArg.type = SoapySDR::ArgInfo::INT;
-        maxArg.value = (slot == 8) ? "54000" : "0";
-        settings.push_back(maxArg);
-    }
 
     return settings;
 }
@@ -396,47 +358,6 @@ void SoapyEladS3::writeSetting(const std::string& key, const std::string& value)
             slot = 0;
         }
         _dev.setPreselectorSlot(slot);
-    } else if (key == "preselector_bypass_slot") {
-        int slot = 8;
-        try {
-            slot = std::stoi(value);
-        } catch (...) {
-            slot = 8;
-        }
-        _dev.setPreselectorBypassSlot(slot);
-    } else if (key.rfind("preselector_slot_", 0) == 0) {
-        std::string rest = key.substr(17);
-        size_t usPos = rest.find('_');
-        if (usPos == std::string::npos) return;
-
-        int slot = 0;
-        try {
-            slot = std::stoi(rest.substr(0, usPos));
-        } catch (...) {
-            return;
-        }
-        if (slot < 1 || slot > 8) return;
-
-        double khz = 0.0;
-        try {
-            khz = std::stod(value);
-        } catch (...) {
-            khz = 0.0;
-        }
-        if (khz < 0.0) khz = 0.0;
-
-        auto cfg = _dev.getPreselectorSlotRange(slot);
-        std::string suffix = rest.substr(usPos + 1);
-        if (suffix == "min") {
-            cfg.minHz = khz * 1e3;
-        } else if (suffix == "max") {
-            cfg.maxHz = khz * 1e3;
-        } else {
-            return;
-        }
-
-        bool enabled = (cfg.minHz > 0.0 || cfg.maxHz > 0.0);
-        _dev.setPreselectorSlotRange(slot, enabled, cfg.minHz, cfg.maxHz);
     }
 }
 
@@ -470,28 +391,6 @@ std::string SoapyEladS3::readSetting(const std::string& key) const {
     }
     if (key == "preselector_slot") {
         return std::to_string(_dev.getPreselectorSlot());
-    }
-    if (key == "preselector_bypass_slot") {
-        return std::to_string(_dev.getPreselectorBypassSlot());
-    }
-    if (key.rfind("preselector_slot_", 0) == 0) {
-        std::string rest = key.substr(17);
-        size_t usPos = rest.find('_');
-        if (usPos == std::string::npos) return "0";
-
-        int slot = 0;
-        try {
-            slot = std::stoi(rest.substr(0, usPos));
-        } catch (...) {
-            return "0";
-        }
-        if (slot < 1 || slot > 8) return "0";
-
-        auto cfg = _dev.getPreselectorSlotRange(slot);
-        std::string suffix = rest.substr(usPos + 1);
-        double hz = (suffix == "min") ? cfg.minHz : cfg.maxHz;
-        long long khz = std::llround(hz / 1e3);
-        return std::to_string(khz);
     }
     return "";
 }

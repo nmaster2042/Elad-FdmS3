@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(Elad-FdmS3 VERSION 0.2.0 LANGUAGES CXX)
+project(Elad-FdmS3 VERSION 0.3.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -39,7 +39,7 @@ add_executable(elads3_cli
 )
 target_link_libraries(elads3_cli PRIVATE elads3)
 
-# 2. SoapySDR driver module: libelads3Support.so (0.1.0)
+# 2. SoapySDR driver module: libelads3Support.so (0.3.0)
 SOAPY_SDR_MODULE_UTIL(
     TARGET elads3Support
     SOURCES
@@ -66,6 +66,7 @@ install(FILES
             firmware/fdms3_fpga_24576k.bin
             DESTINATION share/elads3/firmware
 )
+install(FILES config/preselectors.conf config/preselectors.conf.example DESTINATION /etc/elads3)
 install(FILES udev/99-elad-fdms3.rules
     DESTINATION /etc/udev/rules.d
 )

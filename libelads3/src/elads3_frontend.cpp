@@ -1,10 +1,163 @@
 #include "elads3_internal.hpp"
 #include <sstream>
 #include <iomanip>
+#include <fstream>
+#include <iostream>
+#include <filesystem>
+#include <cstdlib>
 #include <cmath>
 #include <algorithm>
+#include <unistd.h>
 
 namespace elads3 {
+
+    std::string Device::getUserPreselectorConfigPath() {
+        const char* xdg = std::getenv("XDG_CONFIG_HOME");
+        if (xdg && xdg[0] != '\0') {
+            return std::string(xdg) + "/elads3/preselectors.conf";
+        }
+        const char* home = std::getenv("HOME");
+        if (home && home[0] != '\0') {
+            return std::string(home) + "/.config/elads3/preselectors.conf";
+        }
+        return "";
+    }
+
+    std::string Device::getSystemPreselectorConfigPath() {
+        return "/etc/elads3/preselectors.conf";
+    }
+
+    bool Device::loadPreselectorConfig(const std::string& explicitPath) {
+        namespace fs = std::filesystem;
+        std::error_code ec;
+
+        std::vector<std::string> candidates;
+        if (!explicitPath.empty()) {
+            candidates.push_back(explicitPath);
+        } else {
+            std::string userPath = getUserPreselectorConfigPath();
+            if (!userPath.empty()) candidates.push_back(userPath);
+            candidates.push_back(getSystemPreselectorConfigPath());
+        }
+
+        std::string chosenPath;
+        for (const auto& p : candidates) {
+            if (!p.empty() && fs::exists(p, ec)) {
+                chosenPath = p;
+                break;
+            }
+        }
+
+        if (chosenPath.empty()) {
+            return false;
+        }
+
+        std::ifstream file(chosenPath);
+        if (!file.is_open()) {
+            return false;
+        }
+
+        std::array<PreselectorSlotConfig, 8> loadedSlots{};
+        int loadedMode = _preselectorSlot;
+        int loadedBypass = _preselectorBypassSlot;
+
+        std::string line;
+        while (std::getline(file, line)) {
+            size_t commentPos = line.find('#');
+            if (commentPos != std::string::npos) {
+                line = line.substr(0, commentPos);
+            }
+            size_t eqPos = line.find('=');
+            if (eqPos == std::string::npos) continue;
+
+            std::string key = internal::trimAndLower(line.substr(0, eqPos));
+            std::string val = internal::trimAndLower(line.substr(eqPos + 1));
+            if (key.empty() || val.empty()) continue;
+
+            try {
+                if (key == "preselector_mode" || key == "preselector_slot") {
+                    int m = std::stoi(val);
+                    loadedMode = std::max(0, std::min(8, m));
+                } else if (key == "bypass_slot" || key == "preselector_bypass_slot") {
+                    int b = std::stoi(val);
+                    loadedBypass = std::max(0, std::min(8, b));
+                } else if (key.rfind("slot", 0) == 0 && key.size() >= 9) {
+                    int slotNum = key[4] - '0';
+                    if (slotNum >= 1 && slotNum <= 8) {
+                        double hz = std::max(0.0, std::stod(val));
+                        if (key.substr(5) == "_min") {
+                            loadedSlots[slotNum - 1].minHz = hz;
+                        } else if (key.substr(5) == "_max") {
+                            loadedSlots[slotNum - 1].maxHz = hz;
+                        }
+                    }
+                }
+            } catch (...) {
+            }
+        }
+
+        for (int i = 0; i < 8; ++i) {
+            if (loadedSlots[i].minHz > loadedSlots[i].maxHz) {
+                std::swap(loadedSlots[i].minHz, loadedSlots[i].maxHz);
+            }
+            loadedSlots[i].enabled = (loadedSlots[i].minHz > 0.0 || loadedSlots[i].maxHz > 0.0);
+        }
+
+        if (loadedBypass >= 1 && loadedBypass <= 8) {
+            if (!loadedSlots[loadedBypass - 1].enabled) {
+                loadedSlots[loadedBypass - 1] = {true, 0.0, 54000000.0};
+            }
+        }
+
+        _preselectorSlots = loadedSlots;
+        _preselectorSlot = loadedMode;
+        _preselectorBypassSlot = loadedBypass;
+
+        std::cout << "[elads3] Loaded HF preselector configuration from " << chosenPath << std::endl;
+        return true;
+    }
+
+    bool Device::savePreselectorConfig(const std::string& explicitPath) const {
+        namespace fs = std::filesystem;
+        std::error_code ec;
+
+        std::string targetPath = explicitPath;
+        if (targetPath.empty()) {
+            if (::geteuid() == 0) {
+                targetPath = getSystemPreselectorConfigPath();
+            } else {
+                targetPath = getUserPreselectorConfigPath();
+            }
+        }
+        if (targetPath.empty()) return false;
+
+        fs::path p(targetPath);
+        if (p.has_parent_path()) {
+            fs::create_directories(p.parent_path(), ec);
+        }
+
+        std::ofstream out(targetPath, std::ios::trunc);
+        if (!out.is_open()) {
+            std::cerr << "[elads3] Failed to save preselector configuration to " << targetPath << std::endl;
+            return false;
+        }
+
+        out << "# ELAD FDM-S3 HF Preselector Board Configuration\n"
+            << "# Frequencies are specified in Hz.\n"
+            << "# User override path: ~/.config/elads3/preselectors.conf\n"
+            << "# System-wide path:   /etc/elads3/preselectors.conf\n\n"
+            << "preselector_mode = " << _preselectorSlot << "\n"
+            << "bypass_slot = " << _preselectorBypassSlot << "\n\n";
+
+        for (int i = 0; i < 8; ++i) {
+            long long minHz = _preselectorSlots[i].enabled ? std::llround(_preselectorSlots[i].minHz) : 0;
+            long long maxHz = _preselectorSlots[i].enabled ? std::llround(_preselectorSlots[i].maxHz) : 0;
+            out << "slot" << (i + 1) << "_min = " << minHz << "\n";
+            out << "slot" << (i + 1) << "_max = " << maxHz << "\n";
+        }
+        out.flush();
+        return out.good();
+    }
 
     int Device::resolveActivePreselectorSlot(double freqHz) const {
         if (_preselectorSlot >= 1 && _preselectorSlot <= 8) {
@@ -79,10 +232,9 @@ namespace elads3 {
 
             if (isVhfOrDcn) {
                 if (_dcnActive) {
-                    // Preserve DCM IF routing bit (0x04) and apply -6 dB IF pad (0x20) when requested
                     bool sw2IfAtt = (_dcmGainMode == DcmGainMode::Att10dB ||
-                    _dcmGainMode == DcmGainMode::Att15dB ||
-                    _attenuatorDb >= 6);
+                                     _dcmGainMode == DcmGainMode::Att15dB ||
+                                     _attenuatorDb >= 6);
                     ctrlByte0 = sw2IfAtt ? 0x34 : 0x14;
                 } else {
                     if (_attenuatorDb >= 18) ctrlByte0 = 0x32;
@@ -140,6 +292,7 @@ namespace elads3 {
     }
 
     bool Device::setFrequency(double freqHz) {
+        double prevFreqHz = _frequencyHz;
         _frequencyHz = freqHz;
 
         if (_hasDownconverter && _dcnAutoSwitch) {
@@ -169,7 +322,7 @@ namespace elads3 {
 
         int nextSlot = resolveActivePreselectorSlot(freqHz);
         bool stateChanged = (!_dcnActive) &&
-        ((nextSlot != _activeSlot) || (filterZone(_frequencyHz) != filterZone(freqHz)));
+                            ((nextSlot != _activeSlot) || (filterZone(prevFreqHz) != filterZone(freqHz)));
         return applyFrontEndState(stateChanged);
     }
 
@@ -260,16 +413,24 @@ namespace elads3 {
     bool Device::setPreselectorSlot(int slot) {
         if (slot < 0) slot = 0;
         if (slot > 8) slot = 8;
+        bool changed = (_preselectorSlot != slot);
         _preselectorSlot = slot;
+        if (changed && _preselectorAutoSave) {
+            savePreselectorConfig();
+        }
         return applyFrontEndState(true);
     }
 
     bool Device::setPreselectorBypassSlot(int slot) {
         if (slot < 0) slot = 0;
         if (slot > 8) slot = 8;
+        bool changed = (_preselectorBypassSlot != slot);
         _preselectorBypassSlot = slot;
         if (slot >= 1 && slot <= 8) {
             _preselectorSlots[slot - 1] = {true, 0.0, 54000000.0};
+        }
+        if (changed && _preselectorAutoSave) {
+            savePreselectorConfig();
         }
         return applyFrontEndState(true);
     }
@@ -277,7 +438,14 @@ namespace elads3 {
     bool Device::setPreselectorSlotRange(int slot, bool enabled, double minHz, double maxHz) {
         if (slot < 1 || slot > 8) return false;
         if (minHz > maxHz) std::swap(minHz, maxHz);
+        const auto& prev = _preselectorSlots[slot - 1];
+        bool changed = (prev.enabled != enabled ||
+                        std::abs(prev.minHz - minHz) > 0.5 ||
+                        std::abs(prev.maxHz - maxHz) > 0.5);
         _preselectorSlots[slot - 1] = {enabled, minHz, maxHz};
+        if (changed && _preselectorAutoSave) {
+            savePreselectorConfig();
+        }
         return applyFrontEndState(true);
     }
 
