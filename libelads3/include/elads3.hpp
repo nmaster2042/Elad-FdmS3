@@ -112,6 +112,10 @@ namespace elads3 {
         // Hardware detection of the optional internal Downconverter Module (1721:0630)
         bool hasDownconverter() const { return _hasDownconverter; }
 
+        // Optional automatic DCM power & routing above 108 MHz
+        bool setDownconverterAutoSwitch(bool enable);
+        bool getDownconverterAutoSwitch() const { return _dcnAutoSwitch; }
+
         // Step 1: Power on/off the internal Downconverter Module (DCM), open 1721:0630, and load EEPROM tables
         bool setDownconverterPower(bool enable);
         bool getDownconverterPower() const { return _dcnPowered; }
@@ -227,6 +231,7 @@ namespace elads3 {
         bool _biasTeeVhf = false;
 
         bool _hasDownconverter = false;
+        bool _dcnAutoSwitch = false;
         bool _dcnPowered = false;
         bool _dcnActive = false;
         DcmGainMode _dcmGainMode = DcmGainMode::Preamp1;

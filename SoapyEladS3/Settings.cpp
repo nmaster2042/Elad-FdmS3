@@ -14,6 +14,14 @@ SoapyEladS3::SoapyEladS3(const SoapySDR::Kwargs& args) {
     if (!_dev.open(firmwareDir)) {
         throw std::runtime_error("SoapyEladS3: failed to open ELAD FDM-S3 device");
     }
+
+    auto autoIt = args.find("dcn_auto");
+    if (autoIt != args.end() &&
+        (autoIt->second == "true" || autoIt->second == "1" || autoIt->second == "ON" || autoIt->second == "on")) {
+        if (_dev.hasDownconverter()) {
+            _dev.setDownconverterAutoSwitch(true);
+        }
+    }
 }
 
 SoapyEladS3::~SoapyEladS3() {
@@ -219,6 +227,14 @@ SoapySDR::ArgInfoList SoapyEladS3::getSettingInfo() const {
     settings.push_back(biasVhfArg);
 
     if (hasDcm) {
+        SoapySDR::ArgInfo dcnAutoArg;
+        dcnAutoArg.key = "dcn_auto";
+        dcnAutoArg.name = "DCM Auto-Switch (>108 MHz)";
+        dcnAutoArg.description = "Automatically power on and route RF through DCM when tuning above 108 MHz";
+        dcnAutoArg.type = SoapySDR::ArgInfo::BOOL;
+        dcnAutoArg.value = "false";
+        settings.push_back(dcnAutoArg);
+
         SoapySDR::ArgInfo dcnPowerArg;
         dcnPowerArg.key = "dcn_power";
         dcnPowerArg.name = "DCM Power";
@@ -342,6 +358,10 @@ void SoapyEladS3::writeSetting(const std::string& key, const std::string& value)
         _dev.setBiasTeeHf(parseBool(value));
     } else if (key == "bias_tee_vhf") {
         _dev.setBiasTeeVhf(parseBool(value));
+    } else if (key == "dcn_auto") {
+        if (_dev.hasDownconverter()) {
+            _dev.setDownconverterAutoSwitch(parseBool(value));
+        }
     } else if (key == "dcn_power") {
         if (_dev.hasDownconverter()) {
             _dev.setDownconverterPower(parseBool(value));
@@ -429,6 +449,9 @@ std::string SoapyEladS3::readSetting(const std::string& key) const {
     }
     if (key == "bias_tee_vhf") {
         return _dev.getBiasTeeVhf() ? "true" : "false";
+    }
+    if (key == "dcn_auto") {
+        return _dev.getDownconverterAutoSwitch() ? "true" : "false";
     }
     if (key == "dcn_power") {
         return _dev.getDownconverterPower() ? "true" : "false";

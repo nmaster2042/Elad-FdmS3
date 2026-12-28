@@ -397,6 +397,14 @@ namespace elads3 {
         return applyFrontEndState(true);
     }
 
+    bool Device::setDownconverterAutoSwitch(bool enable) {
+        _dcnAutoSwitch = enable;
+        if (_dcnAutoSwitch && _hasDownconverter && _handle) {
+            return setFrequency(_frequencyHz);
+        }
+        return true;
+    }
+
     bool Device::setDownconverterPower(bool enable) {
         if (enable == _dcnPowered) return true;
 

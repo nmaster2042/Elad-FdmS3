@@ -140,6 +140,26 @@ namespace elads3 {
     }
 
     bool Device::setFrequency(double freqHz) {
+        _frequencyHz = freqHz;
+
+        if (_hasDownconverter && _dcnAutoSwitch) {
+            const bool wantDcm = (freqHz > 108000000.0);
+            if (wantDcm) {
+                if (!_dcnPowered) {
+                    if (!setDownconverterPower(true)) {
+                        return false;
+                    }
+                }
+                if (!_dcnActive) {
+                    return setDownconverterActive(true);
+                }
+            } else {
+                if (_dcnActive) {
+                    return setDownconverterActive(false);
+                }
+            }
+        }
+
         auto filterZone = [](double hz) -> int {
             if (hz <= 54000000.0) return 0;
             if (hz <= 68880000.0) return 1;
@@ -150,7 +170,6 @@ namespace elads3 {
         int nextSlot = resolveActivePreselectorSlot(freqHz);
         bool stateChanged = (!_dcnActive) &&
         ((nextSlot != _activeSlot) || (filterZone(_frequencyHz) != filterZone(freqHz)));
-        _frequencyHz = freqHz;
         return applyFrontEndState(stateChanged);
     }
 
