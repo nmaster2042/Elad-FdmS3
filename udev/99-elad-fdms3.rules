@@ -1,0 +1,15 @@
+# ELAD FDM-S3 - Cypress FX3 USB 3.0 Receiver (Bootloader and Active states)
+SUBSYSTEM=="usb", ATTR{idVendor}=="1721", ATTR{idProduct}=="0629", MODE="0666", GROUP="plugdev", TAG+="uaccess"
+SUBSYSTEM=="usb", ATTR{idVendor}=="1721", ATTR{idProduct}=="0628", MODE="0666", GROUP="plugdev", TAG+="uaccess"
+
+# ELAD FDM-S3 - Downconverter Module DCM (USB & HID interfaces)
+SUBSYSTEM=="usb", ATTR{idVendor}=="1721", ATTR{idProduct}=="0630", MODE="0666", GROUP="plugdev", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="1721", ATTRS{idProduct}=="0630", MODE="0666", GROUP="plugdev", TAG+="uaccess"
+
+# ELAD FDM-S3 - Internal FTDI Serial Interface (Control / Preselectors)
+SUBSYSTEM=="usb", ATTR{idVendor}=="0403", ATTR{idProduct}=="6015", MODE="0666", GROUP="dialout", TAG+="uaccess"
+SUBSYSTEM=="tty", ATTRS{idVendor}=="0403", ATTRS{idProduct}=="6015", MODE="0666", GROUP="dialout", TAG+="uaccess"
+
+# ELAD FDM-S3 - Internal u-blox GNSS Receiver (NMEA / 10 MHz / PPS reference)
+SUBSYSTEM=="usb", ATTR{idVendor}=="1546", ATTR{idProduct}=="01a9", MODE="0666", GROUP="dialout", TAG+="uaccess"
+SUBSYSTEM=="tty", ATTRS{idVendor}=="1546", ATTRS{idProduct}=="01a9", MODE="0666", GROUP="dialout", TAG+="uaccess"

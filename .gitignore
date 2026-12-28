@@ -1,0 +1,42 @@
+# Build directories & CMake artifacts
+build/
+cmake-build-*/
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+cmake_uninstall.cmake
+install_manifest.txt
+Makefile
+
+# Personal notes & local user configuration
+TODO.txt
+config/*.conf
+!config/.gitkeep
+!config/*.example
+
+# Compiled binaries & object files
+*.o
+*.obj
+*.so
+*.so.*
+*.a
+*.dll
+*.dylib
+elads3_cli
+
+# Proprietary extracted firmwares (must not be committed)
+firmware/*.bin
+firmware/fx3_segments.txt
+!firmware/.gitkeep
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# IDE & Editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
