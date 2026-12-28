@@ -27,8 +27,7 @@ namespace {
     void printPreselectorTable(const elads3::Device& dev) {
         int bypass = dev.getPreselectorBypassSlot();
         std::cout << "\nHF Preselector Configuration:\n"
-                  << "  User config file   : " << elads3::Device::getUserPreselectorConfigPath() << "\n"
-                  << "  System config file : " << elads3::Device::getSystemPreselectorConfigPath() << "\n"
+                  << "  Active config file : " << dev.getActivePreselectorConfigPath() << "\n"
                   << "  Bypass jumper slot : " << (bypass == 0 ? "None (8 filters)" : ("Slot " + std::to_string(bypass))) << "\n\n"
                   << "  Slot | Status   | Start (MHz) | Stop (MHz)\n"
                   << "  -----+----------+-------------+-----------\n";

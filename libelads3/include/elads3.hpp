@@ -164,7 +164,8 @@ namespace elads3 {
         // Preselector configuration persistence (user ~/.config/elads3/preselectors.conf -> /etc/elads3/preselectors.conf)
         static std::string getUserPreselectorConfigPath();
         static std::string getSystemPreselectorConfigPath();
-        bool loadPreselectorConfig(const std::string& explicitPath = "");
+        std::string getActivePreselectorConfigPath() const;
+        bool loadPreselectorConfig(const std::string& explicitPath = "", bool quiet = false);
         bool savePreselectorConfig(const std::string& explicitPath = "") const;
 
         bool startStream(IQCallback callback);
@@ -215,6 +216,7 @@ namespace elads3 {
         bool tuneDcnHardware(double freqHz, bool forceUpdate);
         bool applyDcnFrontEndControls();
 
+        void reloadPreselectorConfigIfModified();
         int resolveActivePreselectorSlot(double freqHz) const;
         bool applyFrontEndState(bool fullUpdate = false);
         void streamLoop();
@@ -265,6 +267,8 @@ namespace elads3 {
         bool _internalFilterBypass = false;
 
         bool _preselectorAutoSave = false;
+        std::string _loadedPreselectorPath;
+        long long _loadedPreselectorMtime = 0;
         int _preselectorSlot = 0;       // 0 = Auto, 1..8 = Manual slot
         int _preselectorBypassSlot = 8; // 0 = None, 1..8 = Jumper slot (factory default = 8)
         int _activeSlot = 8;

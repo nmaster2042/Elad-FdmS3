@@ -11,6 +11,10 @@
 
 namespace elads3 {
 
+    std::string Device::getActivePreselectorConfigPath() const {
+        return _loadedPreselectorPath.empty() ? "(built-in defaults)" : _loadedPreselectorPath;
+    }
+
     std::string Device::getUserPreselectorConfigPath() {
         const char* xdg = std::getenv("XDG_CONFIG_HOME");
         if (xdg && xdg[0] != '\0') {
@@ -27,7 +31,7 @@ namespace elads3 {
         return "/etc/elads3/preselectors.conf";
     }
 
-    bool Device::loadPreselectorConfig(const std::string& explicitPath) {
+    bool Device::loadPreselectorConfig(const std::string& explicitPath, bool quiet) {
         namespace fs = std::filesystem;
         std::error_code ec;
 
@@ -113,7 +117,12 @@ namespace elads3 {
         _preselectorSlot = loadedMode;
         _preselectorBypassSlot = loadedBypass;
 
-        std::cout << "[elads3] Loaded HF preselector configuration from " << chosenPath << std::endl;
+        _loadedPreselectorPath = chosenPath;
+        auto ftime = fs::last_write_time(chosenPath, ec);
+        _loadedPreselectorMtime = ec ? 0 : ftime.time_since_epoch().count();
+        if (!quiet) {
+            std::cout << "[elads3] Loaded HF preselector configuration from " << chosenPath << std::endl;
+        }
         return true;
     }
 
@@ -157,6 +166,21 @@ namespace elads3 {
         }
         out.flush();
         return out.good();
+    }
+
+    void Device::reloadPreselectorConfigIfModified() {
+        namespace fs = std::filesystem;
+        std::error_code ec;
+        std::string activePath = getUserPreselectorConfigPath();
+        if (activePath.empty() || !fs::exists(activePath, ec)) {
+            activePath = getSystemPreselectorConfigPath();
+        }
+        if (activePath.empty() || !fs::exists(activePath, ec)) return;
+        auto ftime = fs::last_write_time(activePath, ec);
+        long long mtime = ec ? 0 : ftime.time_since_epoch().count();
+        if (activePath != _loadedPreselectorPath || mtime != _loadedPreselectorMtime) {
+            loadPreselectorConfig(activePath);
+        }
     }
 
     int Device::resolveActivePreselectorSlot(double freqHz) const {
@@ -292,6 +316,7 @@ namespace elads3 {
     }
 
     bool Device::setFrequency(double freqHz) {
+        reloadPreselectorConfigIfModified();
         double prevFreqHz = _frequencyHz;
         _frequencyHz = freqHz;
 

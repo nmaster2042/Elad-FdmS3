@@ -228,7 +228,7 @@ namespace elads3 {
         }
         _preselectorBypassSlot = 8;
         _preselectorSlots[7] = {true, 0.0, 54000000.0};
-        loadPreselectorConfig();
+        loadPreselectorConfig("", true);
         _preselectorAutoSave = true;
     }
 
